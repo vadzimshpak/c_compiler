@@ -18,15 +18,25 @@ pub enum Operand {
 pub enum Instruction {
     Mov(Register, Operand),
     Ret,
+    
     Push(Operand),
     Pop(Operand),
+    
     Add(Register, Operand),
     Sub(Register, Operand),
     IMul(Register, Operand),
+    
     Cdq,
+    
     IDiv(Operand),
     Neg(Operand),
     Not(Operand),
+    
+    Or(Register, Operand),
+    And(Register, Operand),
+    Xor(Register, Operand),
+    ShiftRight(Register, Operand),
+    ShiftLeft(Register, Operand),
 }
 
 #[derive(Debug, PartialEq)]

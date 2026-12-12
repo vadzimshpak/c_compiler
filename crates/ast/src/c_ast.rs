@@ -49,6 +49,12 @@ pub enum BinaryOp {
     Sub,
     Div,
     Rem,
+    
+    BitAnd,
+    BitOr,
+    BitXor,
+    ShiftLeft,
+    ShiftRight,
 }
 
 #[derive(Debug, PartialEq)]

@@ -111,8 +111,12 @@ fn parse_statement(tokens: &mut Tokens<'_>) -> Result<Statement, ParseError> {
 
 fn binary_precedence(kind: &BinaryOp) -> u8 {
     match kind {
-        BinaryOp::Add | BinaryOp::Sub => 1,
-        BinaryOp::Mul | BinaryOp::Div | BinaryOp::Rem => 2,
+        BinaryOp::BitOr => 30,
+        BinaryOp::BitXor => 31,
+        BinaryOp::BitAnd => 32,
+        BinaryOp::ShiftLeft | BinaryOp::ShiftRight => 33,
+        BinaryOp::Add | BinaryOp::Sub => 45,
+        BinaryOp::Mul | BinaryOp::Div | BinaryOp::Rem => 50,
     }
 }
 
@@ -131,6 +135,12 @@ fn parse_expr(tokens: &mut Tokens<'_>, min_prec: u8) -> Result<Expression, Parse
             Some(token) if token.token_kind == TokenKind::Star => BinaryOp::Mul,
             Some(token) if token.token_kind == TokenKind::Percent => BinaryOp::Rem,
             Some(token) if token.token_kind == TokenKind::Slash => BinaryOp::Div,
+            Some(token) if token.token_kind == TokenKind::Pipe => BinaryOp::BitOr,
+            Some(token) if token.token_kind == TokenKind::Caret => BinaryOp::BitXor,
+            Some(token) if token.token_kind == TokenKind::Ampersand => BinaryOp::BitAnd,
+            Some(token) if token.token_kind == TokenKind::ShiftLeft => BinaryOp::ShiftLeft,
+            Some(token) if token.token_kind == TokenKind::ShiftRight => BinaryOp::ShiftRight,
+
             _ => break,
         };
 

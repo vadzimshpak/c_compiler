@@ -37,6 +37,21 @@ fn emit_instruction(instruction: &Instruction) -> String {
         Instruction::Add(register, operand) => {
             format!("add {}, {}", register, emit_operand(operand))
         }
+        Instruction::Or(register, operand) => {
+            format!("or {}, {}", register, emit_operand(operand))
+        }
+        Instruction::And(register, operand) => {
+            format!("and {}, {}", register, emit_operand(operand))
+        }
+        Instruction::Xor(register, operand) => {
+            format!("xor {}, {}", register, emit_operand(operand))
+        }
+        Instruction::ShiftLeft(register, operand) => {
+            format!("shl {}, {}", register, emit_operand(operand))
+        }
+        Instruction::ShiftRight(register, operand) => {
+            format!("sar {}, {}", register, emit_operand(operand))
+        }
         Instruction::Sub(register, operand) => {
             format!("sub {}, {}", register, emit_operand(operand))
         }

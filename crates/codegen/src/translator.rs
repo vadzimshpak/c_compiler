@@ -70,18 +70,23 @@ fn translate_expression(expression: &Expression) -> Result<Vec<Instruction>, Cod
             instructions.push(Instruction::Pop(Register(Rax)));
 
             match op {
+                BinaryOp::BitOr => instructions.push(Instruction::Or(Eax, Register(Ecx))),
+                BinaryOp::BitAnd => instructions.push(Instruction::And(Eax, Register(Ecx))),
+                BinaryOp::BitXor => instructions.push(Instruction::Xor(Eax, Register(Ecx))),
+                BinaryOp::ShiftRight => instructions.push(Instruction::ShiftRight(Eax, Register(Ecx))),
+                BinaryOp::ShiftLeft => instructions.push(Instruction::ShiftLeft(Eax, Register(Ecx))),
                 BinaryOp::Add => instructions.push(Instruction::Add(Eax, Register(Ecx))),
                 BinaryOp::Sub => instructions.push(Instruction::Sub(Eax, Register(Ecx))),
                 BinaryOp::Mul => instructions.push(Instruction::IMul(Eax, Register(Ecx))),
                 BinaryOp::Div => {
                     instructions.push(Instruction::Cdq); // ECX:EDX знаковое расширение
                     instructions.push(Instruction::IDiv(Register(Ecx))) // Результат EAX
-                }
+                },
                 BinaryOp::Rem => {
                     instructions.push(Instruction::Cdq); // ECX:EDX знаковое расширение
                     instructions.push(Instruction::IDiv(Register(Ecx))); // Результат EAX
                     instructions.push(Instruction::Mov(Eax, Register(Edx))); // Остаток в EDX
-                }
+                },
             }
         }
         Expression::Unary { op, operand } => {
