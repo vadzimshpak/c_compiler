@@ -1,0 +1,109 @@
+use std::error::Error;
+use std::fs;
+
+use ast::asm_ast::{AsmFunction, AsmProgram, Instruction, Operand};
+
+pub fn emit_program(asm_program: &AsmProgram, output_path: String) -> Result<(), Box<dyn Error>> {
+    let mut output = String::from(
+        "bits 64\ndefault rel\n\nsection .text\nglobal main\n",
+    );
+
+    for function in &asm_program.functions {
+        output.push_str(&emit_function(function));
+    }
+
+    fs::write(output_path, output)?;
+
+    Ok(())
+}
+
+fn emit_function(asm_function: &AsmFunction) -> String {
+    let mut output = String::new();
+
+    output.push_str( &format!("\n{}:\n", asm_function.name));
+
+    for instruction in &asm_function.instructions {
+        let format_instruction = emit_instruction(instruction);
+        output.push_str(& format!("\t{}\n", format_instruction));
+    }
+
+    output
+}
+
+fn emit_instruction(instruction: &Instruction) -> String {
+    match instruction {
+        Instruction::Mov(register, operand) => {
+            format!("mov {}, {}", register, emit_operand(operand))
+        },
+        Instruction::Add(register, operand) => {
+            format!("add {}, {}", register, emit_operand(operand))
+        },
+        Instruction::Sub(register, operand) => {
+            format!("sub {}, {}", register, emit_operand(operand))
+        },
+        Instruction::IMul(register, operand) => {
+            format!("imul {}, {}", register, emit_operand(operand))
+        },
+        Instruction::Push(operand) => {
+            format!("push {}", emit_operand(operand))
+        },
+        Instruction::Pop(operand) => {
+            format!("pop {}", emit_operand(operand))
+        },
+        Instruction::Neg(operand) => {
+            format!("neg {}", emit_operand(operand))
+        },
+        Instruction::Not(operand) => {
+            format!("not {}", emit_operand(operand))
+        },
+        Instruction::Ret => "ret".to_string()
+    }
+}
+
+fn emit_operand(operand: &Operand) -> String {
+    match operand {
+        Operand::Register(register) => format!("{register}"),
+        Operand::Immediate(immediate) => format!("{immediate}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ast::asm_ast::Register;
+
+    #[test]
+    fn test_emit_minimal_program() {
+        let program = AsmProgram {
+            functions: vec![AsmFunction {
+                name: "main".to_string(),
+                instructions: vec![
+                    Instruction::Mov(
+                        Register::Eax,
+                        Operand::Immediate(42),
+                    ),
+                    Instruction::Ret,
+                ],
+            }],
+        };
+
+        emit_program(&program, "output.s".to_string()).expect("Ошибка записи ASM");
+
+        let actual =
+            fs::read_to_string("output.s").expect("Ошибка чтения ASM");
+
+        let expected = concat!(
+        "bits 64\n",
+        "default rel\n",
+        "\n",
+        "section .text\n",
+        "global main\n",
+        "\n",
+        "main:\n",
+        "\tmov eax, 42\n",
+        "\tret\n",
+        );
+
+        assert_eq!(actual, expected);
+    }
+}

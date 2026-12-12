@@ -1,0 +1,8 @@
+[package]
+name = "parser"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+lexer.workspace = true
+ast.workspace = true

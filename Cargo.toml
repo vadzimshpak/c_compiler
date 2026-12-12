@@ -1,0 +1,13 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+
+[workspace.dependencies]
+lexer = { path = "crates/lexer" }
+parser = { path = "crates/parser" }
+ast = { path = "crates/ast" }
+codegen = { path = "crates/codegen"}
