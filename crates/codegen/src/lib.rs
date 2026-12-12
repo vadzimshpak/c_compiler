@@ -3,6 +3,8 @@ use std::fs;
 
 use ast::asm_ast::{AsmFunction, AsmProgram, Instruction, Operand};
 
+pub mod translator;
+
 pub fn emit_program(asm_program: &AsmProgram, output_path: String) -> Result<(), Box<dyn Error>> {
     let mut output = String::from(
         "bits 64\ndefault rel\n\nsection .text\nglobal main\n",

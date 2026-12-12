@@ -1,9 +1,9 @@
 #![deny(warnings)]
 
+use codegen::emit_program;
+use codegen::translator::lower;
 use lexer::lex;
 use parser::parse_program;
-use codegen::emit_program;
-use ast::translator::lower;
 use std::{env, process::ExitCode};
 
 fn main() -> ExitCode {

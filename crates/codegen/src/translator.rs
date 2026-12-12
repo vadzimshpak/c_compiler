@@ -1,7 +1,7 @@
-﻿use crate::c::{Block, Expression, Function, BinaryOp, Program, Statement, UnaryOp};
-use crate::asm::{AsmFunction, AsmProgram, Instruction};
-use crate::asm::Operand::{Immediate, Register};
-use crate::asm::Register::{Eax, Ecx, Rax};
+﻿use ast::c_ast::{Block, Expression, Function, BinaryOp, Program, Statement, UnaryOp};
+use ast::asm_ast::{AsmFunction, AsmProgram, Instruction};
+use ast::asm_ast::Operand::{Immediate, Register};
+use ast::asm_ast::Register::{Eax, Ecx, Rax};
 
 #[derive(Debug)]
 pub struct CodegenError {
@@ -118,8 +118,8 @@ fn translate_unary(op: &UnaryOp, expression: &Expression) -> Result<Vec<Instruct
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::asm::Register::Rax;
-    use crate::c::Type;
+    use ast::asm_ast::Register::Rax;
+    use ast::c_ast::Type;
 
     #[test]
     fn test_translate_nested_expression() {
