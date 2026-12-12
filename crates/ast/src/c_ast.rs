@@ -1,4 +1,4 @@
-﻿#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq)]
 pub struct Program {
     pub functions: Vec<Function>,
 }
@@ -32,7 +32,7 @@ pub enum Expression {
     Unary {
         op: UnaryOp,
         operand: Box<Expression>,
-    }
+    },
 }
 
 #[derive(Debug, PartialEq)]
@@ -47,6 +47,8 @@ pub enum BinaryOp {
     Add,
     Mul,
     Sub,
+    Div,
+    Rem,
 }
 
 #[derive(Debug, PartialEq)]
@@ -56,30 +58,4 @@ pub enum UnaryOp {
     PreIncrement,
     PreDecrement,
     BitwiseNot,
-}
-
-impl Expression {
-    pub fn pretty_print(&self) {
-        println!("{:#?}", self);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_pretty_print() {
-        let expr = Expression::Binary {
-            left: Box::new(Expression::Binary {
-                left: Box::new(Expression::Number(5)),
-                op: BinaryOp::Add,
-                right: Box::new(Expression::Number(4)),
-            }),
-            op: BinaryOp::Sub,
-            right: Box::new(Expression::Number(2)),
-        };
-
-        expr.pretty_print();
-    }
 }

@@ -1,16 +1,17 @@
-﻿use std::fmt;
+use std::fmt;
 
 #[derive(Debug, PartialEq)]
 pub enum Register {
     Eax,
     Ecx,
-    Rax
+    Rax,
+    Edx,
 }
 
 #[derive(Debug, PartialEq)]
 pub enum Operand {
     Register(Register),
-    Immediate(i32)
+    Immediate(i32),
 }
 
 #[derive(Debug, PartialEq)]
@@ -22,6 +23,8 @@ pub enum Instruction {
     Add(Register, Operand),
     Sub(Register, Operand),
     IMul(Register, Operand),
+    Cdq,
+    IDiv(Operand),
     Neg(Operand),
     Not(Operand),
 }
@@ -29,7 +32,7 @@ pub enum Instruction {
 #[derive(Debug, PartialEq)]
 pub struct AsmFunction {
     pub name: String,
-    pub instructions: Vec<Instruction>
+    pub instructions: Vec<Instruction>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -43,6 +46,7 @@ impl fmt::Display for Register {
             Register::Eax => "eax",
             Register::Ecx => "ecx",
             Register::Rax => "rax",
+            Register::Edx => "edx",
         };
 
         write!(f, "{name}")

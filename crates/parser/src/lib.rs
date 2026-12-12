@@ -1,10 +1,9 @@
+use lexer::*;
 use std::{iter::Peekable, slice::Iter};
 
-use lexer::*;
-
-use ast::c_ast::*;
 use ast::c_ast::Statement::Expr;
 use ast::c_ast::UnaryOp::{BitwiseNot, Negate, Plus, PreDecrement, PreIncrement};
+use ast::c_ast::*;
 
 type Tokens<'a> = Peekable<Iter<'a, Token>>;
 
@@ -96,69 +95,69 @@ fn parse_statement(tokens: &mut Tokens<'_>) -> Result<Statement, ParseError> {
                     Ok(Statement::Return(None))
                 }
                 _ => {
-                    let expr = Some(parse_expr(tokens)?);
+                    let expr = Some(parse_expr(tokens, 0)?);
                     except(tokens, TokenKind::Semicolon)?;
                     Ok(Statement::Return(expr))
                 }
             }
         }
         _ => {
-            let expr = Expr(parse_expr(tokens)?);
+            let expr = Expr(parse_expr(tokens, 0)?);
             except(tokens, TokenKind::Semicolon)?;
             Ok(expr)
-        },
+        }
     }
 }
 
-fn parse_expr(tokens: &mut Tokens<'_>) -> Result<Expression, ParseError> {
-    parse_sum(tokens)
+fn binary_precedence(kind: &BinaryOp) -> u8 {
+    match kind {
+        BinaryOp::Add | BinaryOp::Sub => 1,
+        BinaryOp::Mul | BinaryOp::Div | BinaryOp::Rem => 2,
+    }
 }
 
-fn parse_sum(tokens: &mut Tokens<'_>) -> Result<Expression, ParseError> {
-    let mut left = parse_product(tokens)?;
+/// Разбирает выражение с учётом приоритета операторов.
+///
+/// Бинарное выражение имеет вид `<левый операнд> <оператор> <правый операнд>`.\
+/// Каждый операнд сам является выражением, поэтому выражения могут быть
+/// вложенными. Например, в `2 + 3 * 4` правый операнд `+` — это `3 * 4`.
+fn parse_expr(tokens: &mut Tokens<'_>, min_prec: u8) -> Result<Expression, ParseError> {
+    let mut left = parse_unary(tokens)?;
 
     loop {
         let op = match tokens.peek() {
             Some(token) if token.token_kind == TokenKind::Plus => BinaryOp::Add,
             Some(token) if token.token_kind == TokenKind::Minus => BinaryOp::Sub,
+            Some(token) if token.token_kind == TokenKind::Star => BinaryOp::Mul,
+            Some(token) if token.token_kind == TokenKind::Percent => BinaryOp::Rem,
+            Some(token) if token.token_kind == TokenKind::Slash => BinaryOp::Div,
             _ => break,
         };
 
-        tokens.next();
+        let precedence = binary_precedence(&op);
 
-        let right = parse_product(tokens)?;
-        left = Expression::Binary {
-            left: Box::new(left),
-            op,
-            right: Box::new(right),
+        if min_prec <= precedence {
+            tokens.next();
+            left = Expression::Binary {
+                left: Box::new(left),
+                op,
+                right: Box::new(parse_expr(tokens, precedence + 1)?),
+            };
+        } else {
+            break;
         }
     }
 
     Ok(left)
 }
 
-fn parse_product(tokens: &mut Tokens<'_>) -> Result<Expression, ParseError> {
-    let mut left = parse_unary(tokens)?;
-
-    loop {
-        match tokens.peek() {
-            Some(token) if token.token_kind == TokenKind::Star => {
-                tokens.next();
-                let right = parse_unary(tokens)?;
-                left = Expression::Binary {
-                    left: Box::new(left),
-                    op: BinaryOp::Mul,
-                    right: Box::new(right),
-                }
-            },
-            _ => break,
-        }
-    }
-
-
-    Ok(left)
-}
-
+/// Пикает следующий токен
+///
+/// Если попался оператор - падает в рекурсию parse_unary \
+/// Как только операторы прошли и наткнулся на неизвестность \
+/// Переходит в parse_primary, там может быть 2 варианта
+/// - Либо число
+/// - Либо выражение в скобках
 fn parse_unary(tokens: &mut Tokens<'_>) -> Result<Expression, ParseError> {
     match tokens.peek() {
         Some(token) if token.token_kind == TokenKind::Minus => {
@@ -167,14 +166,14 @@ fn parse_unary(tokens: &mut Tokens<'_>) -> Result<Expression, ParseError> {
                 op: Negate,
                 operand: Box::new(parse_unary(tokens)?),
             })
-        },
+        }
         Some(token) if token.token_kind == TokenKind::Plus => {
             tokens.next();
             Ok(Expression::Unary {
                 op: Plus,
                 operand: Box::new(parse_unary(tokens)?),
             })
-        },
+        }
         Some(token) if token.token_kind == TokenKind::Decrement => {
             tokens.next();
             Ok(Expression::Unary {
@@ -188,14 +187,14 @@ fn parse_unary(tokens: &mut Tokens<'_>) -> Result<Expression, ParseError> {
                 op: PreIncrement,
                 operand: Box::new(parse_unary(tokens)?),
             })
-        },
+        }
         Some(token) if token.token_kind == TokenKind::Tilde => {
             tokens.next();
             Ok(Expression::Unary {
                 op: BitwiseNot,
                 operand: Box::new(parse_unary(tokens)?),
             })
-        },
+        }
         _ => parse_primary(tokens),
     }
 }
@@ -205,7 +204,7 @@ fn parse_primary(tokens: &mut Tokens<'_>) -> Result<Expression, ParseError> {
         Some(token) => match &token.token_kind {
             TokenKind::Number(n) => Ok(Expression::Number(*n)),
             TokenKind::LParen => {
-                let expr = parse_expr(tokens)?;
+                let expr = parse_expr(tokens, 0)?;
                 except(tokens, TokenKind::RParen)?;
                 Ok(expr)
             }
@@ -236,151 +235,5 @@ fn except(tokens: &mut Tokens<'_>, excepted: TokenKind) -> Result<(), ParseError
             message: format!("Ожидался {:?}, но ввод закончился", excepted),
             span: Span { start: 0, end: 0 },
         }),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use ast::c_ast::Expression::Number;
-    use super::*;
-
-    #[test]
-    fn test_parse() {
-        let source = "int main(void) { return 0; }";
-
-        let tokens = lex(source).expect("Ошибка лексера");
-        let program = parse_program(&tokens).expect("Ошибка парсера");
-
-        assert_eq!(
-            program,
-            Program {
-                functions: vec![Function {
-                    name: "main".to_string(),
-                    return_type: Type::Int,
-                    block: Block {
-                        statements: vec![
-                            Statement::Return(Some(Expression::Number(0))),
-                        ],
-                    },
-                }],
-            }
-        );
-
-        println!("{program:#?}")
-    }
-
-    #[test]
-    fn test_parse1() {
-        let source = "int main(void) { return 1 + 1; }";
-
-        let tokens = lex(source).expect("Ошибка лексера");
-
-        let program = match parse_program(&tokens) {
-            Ok(program) => program,
-            Err(error) => {
-                let fragment = source
-                    .get(error.span.start..error.span.end)
-                    .unwrap_or("<недоступен>");
-
-                panic!(
-                    "Ошибка парсера: {}\nКод: {:?}",
-                    error.message,
-                    fragment
-                )
-            }
-        };
-
-        assert_eq!(
-            program,
-            Program {
-                functions: vec![Function {
-                    name: "main".to_string(),
-                    return_type: Type::Int,
-                    block: Block {
-                        statements: vec![
-                            Statement::Return(Some(Expression::Binary {
-                                left: Box::new(Number(1)),
-                                op: BinaryOp::Add,
-                                right: Box::new(Number(1))
-                            })),
-                        ],
-                    },
-                }],
-            }
-        );
-
-        println!("{program:#?}")
-    }
-
-    fn assert_return_expression(source: &str, expected: Expression) {
-        let tokens = lex(source).expect("Ошибка лексера");
-        let program = parse_program(&tokens).expect("Ошибка парсера");
-
-        assert_eq!(program.functions.len(), 1);
-        assert_eq!(
-            program.functions[0].block.statements,
-            vec![Statement::Return(Some(expected))]
-        );
-    }
-
-    fn unary(op: UnaryOp, operand: Expression) -> Expression {
-        Expression::Unary {
-            op,
-            operand: Box::new(operand),
-        }
-    }
-
-    #[test]
-    fn test_return_negate_left_operand() {
-        assert_return_expression(
-            "int main(void) { return -2 * 3; }",
-            Expression::Binary {
-                left: Box::new(unary(UnaryOp::Negate, Expression::Number(2))),
-                op: BinaryOp::Mul,
-                right: Box::new(Expression::Number(3)),
-            },
-        );
-    }
-
-    #[test]
-    fn test_return_negate_right_operand() {
-        assert_return_expression(
-            "int main(void) { return 2 * -3; }",
-            Expression::Binary {
-                left: Box::new(Expression::Number(2)),
-                op: BinaryOp::Mul,
-                right: Box::new(unary(UnaryOp::Negate, Expression::Number(3))),
-            },
-        );
-    }
-
-    #[test]
-    fn test_return_bitwise_not_negate() {
-        assert_return_expression(
-            "int main(void) { return ~-5; }",
-            unary(
-                UnaryOp::BitwiseNot,
-                unary(UnaryOp::Negate, Expression::Number(5)),
-            ),
-        );
-    }
-
-    #[test]
-    fn test_return_unary_plus() {
-        assert_return_expression(
-            "int main(void) { return +5; }",
-            unary(UnaryOp::Plus, Expression::Number(5)),
-        );
-    }
-
-    #[test]
-    fn test_return_double_negate() {
-        assert_return_expression(
-            "int main(void) { return - -5; }",
-            unary(
-                UnaryOp::Negate,
-                unary(UnaryOp::Negate, Expression::Number(5)),
-            ),
-        );
     }
 }

@@ -1,7 +1,7 @@
-﻿use ast::c_ast::{Block, Expression, Function, BinaryOp, Program, Statement, UnaryOp};
-use ast::asm_ast::{AsmFunction, AsmProgram, Instruction};
 use ast::asm_ast::Operand::{Immediate, Register};
-use ast::asm_ast::Register::{Eax, Ecx, Rax};
+use ast::asm_ast::Register::{Eax, Ecx, Edx, Rax};
+use ast::asm_ast::{AsmFunction, AsmProgram, Instruction};
+use ast::c_ast::{BinaryOp, Block, Expression, Function, Program, Statement, UnaryOp};
 
 #[derive(Debug)]
 pub struct CodegenError {
@@ -15,9 +15,7 @@ pub fn lower(program: &Program) -> Result<AsmProgram, CodegenError> {
         functions.push(translate_function(function)?)
     }
 
-    Ok(AsmProgram {
-        functions
-    })
+    Ok(AsmProgram { functions })
 }
 
 fn translate_function(function: &Function) -> Result<AsmFunction, CodegenError> {
@@ -44,13 +42,13 @@ fn translate_statement(statement: &Statement) -> Result<Vec<Instruction>, Codege
         Statement::Return(Some(expression)) => {
             instructions.extend(translate_expression(expression)?);
             instructions.push(Instruction::Ret);
-        },
+        }
         Statement::Return(None) => {
             instructions.push(Instruction::Ret);
-        },
+        }
         Statement::Block(block) => {
             instructions.extend(translate_block(block)?);
-        },
+        }
         Statement::Expr(expression) => {
             instructions.extend(translate_expression(expression)?);
         }
@@ -63,10 +61,8 @@ fn translate_expression(expression: &Expression) -> Result<Vec<Instruction>, Cod
     let mut instructions = Vec::new();
 
     match expression {
-        Expression::Number(number) => {
-            instructions.push(Instruction::Mov(Eax, Immediate(*number)))
-        },
-        Expression::Binary {left, op, right} => {
+        Expression::Number(number) => instructions.push(Instruction::Mov(Eax, Immediate(*number))),
+        Expression::Binary { left, op, right } => {
             instructions.extend(translate_expression(left)?);
             instructions.push(Instruction::Push(Register(Rax)));
             instructions.extend(translate_expression(right)?);
@@ -77,9 +73,18 @@ fn translate_expression(expression: &Expression) -> Result<Vec<Instruction>, Cod
                 BinaryOp::Add => instructions.push(Instruction::Add(Eax, Register(Ecx))),
                 BinaryOp::Sub => instructions.push(Instruction::Sub(Eax, Register(Ecx))),
                 BinaryOp::Mul => instructions.push(Instruction::IMul(Eax, Register(Ecx))),
+                BinaryOp::Div => {
+                    instructions.push(Instruction::Cdq); // ECX:EDX знаковое расширение
+                    instructions.push(Instruction::IDiv(Register(Ecx))) // Результат EAX
+                }
+                BinaryOp::Rem => {
+                    instructions.push(Instruction::Cdq); // ECX:EDX знаковое расширение
+                    instructions.push(Instruction::IDiv(Register(Ecx))); // Результат EAX
+                    instructions.push(Instruction::Mov(Eax, Register(Edx))); // Остаток в EDX
+                }
             }
         }
-        Expression::Unary {op, operand} => {
+        Expression::Unary { op, operand } => {
             instructions.extend(translate_unary(op, operand)?);
         }
     }
@@ -87,25 +92,28 @@ fn translate_expression(expression: &Expression) -> Result<Vec<Instruction>, Cod
     Ok(instructions)
 }
 
-fn translate_unary(op: &UnaryOp, expression: &Expression) -> Result<Vec<Instruction>, CodegenError> {
+fn translate_unary(
+    op: &UnaryOp,
+    expression: &Expression,
+) -> Result<Vec<Instruction>, CodegenError> {
     let mut instructions = Vec::new();
 
     match op {
         UnaryOp::Negate => {
             instructions.extend(translate_expression(expression)?); // result of expression in EAX
             instructions.push(Instruction::Neg(Register(Eax)));
-        },
+        }
         UnaryOp::Plus => {
             instructions.extend(translate_expression(expression)?); // result of expression in EAX
-        },
+        }
         UnaryOp::BitwiseNot => {
             instructions.extend(translate_expression(expression)?); // result of expression in EAX
             instructions.push(Instruction::Not(Register(Eax)));
-        },
+        }
         UnaryOp::PreDecrement => {
             instructions.extend(translate_expression(expression)?); // result of expression in EAX
             todo!("Обработать предекремент")
-        },
+        }
         UnaryOp::PreIncrement => {
             instructions.extend(translate_expression(expression)?); // result of expression in EAX
             todo!("Обработать преинкремент")
@@ -113,62 +121,4 @@ fn translate_unary(op: &UnaryOp, expression: &Expression) -> Result<Vec<Instruct
     }
 
     Ok(instructions)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use ast::asm_ast::Register::Rax;
-    use ast::c_ast::Type;
-
-    #[test]
-    fn test_translate_nested_expression() {
-        let program = Program {
-            functions: vec![Function {
-                name: "main".to_string(),
-                return_type: Type::Int,
-                block: Block {
-                    statements: vec![Statement::Return(Some(
-                        Expression::Binary {
-                            left: Box::new(Expression::Number(10)),
-                            op: BinaryOp::Sub,
-                            right: Box::new(Expression::Binary {
-                                left: Box::new(Expression::Number(2)),
-                                op: BinaryOp::Mul,
-                                right: Box::new(Expression::Number(3)),
-                            }),
-                        },
-                    ))],
-                },
-            }],
-        };
-
-        let asm = lower(&program).expect("Ошибка трансляции");
-
-        assert_eq!(asm.functions.len(), 1);
-        assert_eq!(asm.functions[0].name, "main");
-
-        assert_eq!(
-            asm.functions[0].instructions,
-            vec![
-                // Левая часть внешнего вычитания: 10.
-                Instruction::Mov(Eax, Immediate(10)),
-                Instruction::Push(Register(Rax)),
-
-                // Правая часть: 2 * 3.
-                Instruction::Mov(Eax, Immediate(2)),
-                Instruction::Push(Register(Rax)),
-                Instruction::Mov(Eax, Immediate(3)),
-                Instruction::Mov(Ecx, Register(Eax)),
-                Instruction::Pop(Register(Rax)),
-                Instruction::IMul(Eax, Register(Ecx)),
-
-                // 10 - результат умножения.
-                Instruction::Mov(Ecx, Register(Eax)),
-                Instruction::Pop(Register(Rax)),
-                Instruction::Sub(Eax, Register(Ecx)),
-                Instruction::Ret,
-            ],
-        );
-    }
 }

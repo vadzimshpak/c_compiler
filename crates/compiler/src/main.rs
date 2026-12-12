@@ -1,6 +1,6 @@
 #![deny(warnings)]
 
-use codegen::emit_program;
+use codegen::emitter::emit_program;
 use codegen::translator::lower;
 use lexer::lex;
 use parser::parse_program;
