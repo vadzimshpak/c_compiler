@@ -16,6 +16,15 @@ pub enum TokenKind {
     Slash,
     Percent,
 
+    Ampersand,
+    Pipe,
+    Caret,
+    Greater,
+    Less,
+
+    ShiftRight,
+    ShiftLeft,
+
     Int,
     Void,
 
@@ -73,6 +82,27 @@ pub fn lex(input: &str) -> Result<Vec<Token>, String> {
             },
             '/' => TokenKind::Slash,
             '%' => TokenKind::Percent,
+
+            '|' => TokenKind::Pipe,
+            '&' => TokenKind::Ampersand,
+            '^' => TokenKind::Caret,
+            '>' => match chars.peek() {
+                Some((_, '>')) => {
+                    chars.next();
+                    span.end = start + 2;
+                    TokenKind::ShiftRight
+                },
+                _ => TokenKind::Greater
+            },
+            '<' => match chars.peek() {
+                Some((_, '<')) => {
+                    chars.next();
+                    span.end = start + 2;
+                    TokenKind::ShiftLeft
+                },
+                _ => TokenKind::Less
+            },
+
             '~' => TokenKind::Tilde,
             '[' => TokenKind::LBracket,
             ']' => TokenKind::RBracket,
