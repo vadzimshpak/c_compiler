@@ -17,7 +17,9 @@ pub enum TokenKind {
     Percent,
 
     Ampersand,
+    AmpersandAmpersand,
     Pipe,
+    PipePipe,
     Caret,
     Greater,
     Less,
@@ -27,6 +29,14 @@ pub enum TokenKind {
 
     Int,
     Void,
+
+    If,
+    Else,
+    While,
+    Bang,       // !
+    Assign,     // =
+    EqualEqual, // ==
+    NotEqual,   // !=
 
     Ident(String),
     LParen,   // (
@@ -80,11 +90,41 @@ pub fn lex(input: &str) -> Result<Vec<Token>, String> {
                 }
                 _ => TokenKind::Minus,
             },
+            '!' => match chars.peek() {
+                Some((_, '=')) => {
+                    chars.next();
+                    span.end = start + 2;
+                    TokenKind::NotEqual
+                }
+                _ => TokenKind::Bang,
+            },
+            '=' => match chars.peek() {
+                Some((_, '=')) => {
+                    chars.next();
+                    span.end = start + 2;
+                    TokenKind::EqualEqual
+                }
+                _ => TokenKind::Assign,
+            },
             '/' => TokenKind::Slash,
             '%' => TokenKind::Percent,
 
-            '|' => TokenKind::Pipe,
-            '&' => TokenKind::Ampersand,
+            '|' => match chars.peek() {
+                Some((_, '|')) => {
+                    chars.next();
+                    span.end = start + 2;
+                    TokenKind::PipePipe
+                }
+                _ => TokenKind::Pipe,
+            },
+            '&' => match chars.peek() {
+                Some((_, '&')) => {
+                    chars.next();
+                    span.end = start + 2;
+                    TokenKind::AmpersandAmpersand
+                }
+                _ => TokenKind::Ampersand,
+            },
             '^' => TokenKind::Caret,
             '>' => match chars.peek() {
                 Some((_, '>')) => {
@@ -146,6 +186,9 @@ pub fn lex(input: &str) -> Result<Vec<Token>, String> {
                     "return" => TokenKind::Return,
                     "int" => TokenKind::Int,
                     "void" => TokenKind::Void,
+                    "if" => TokenKind::If,
+                    "else" => TokenKind::Else,
+                    "while" => TokenKind::While,
                     _ => TokenKind::Ident(word),
                 }
             }

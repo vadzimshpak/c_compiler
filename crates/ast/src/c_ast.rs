@@ -16,9 +16,15 @@ pub struct Block {
 }
 
 #[derive(Debug, PartialEq)]
-pub enum Type {
-    Int,
-    Void,
+pub enum Statement {
+    Return(Option<Expression>),
+    Expr(Expression),
+    Block(Block),
+    If {
+        condition: Expression,
+        then: Box<Statement>,
+        else_branch: Option<Box<Statement>>,
+    },
 }
 
 #[derive(Debug, PartialEq)]
@@ -36,13 +42,6 @@ pub enum Expression {
 }
 
 #[derive(Debug, PartialEq)]
-pub enum Statement {
-    Return(Option<Expression>),
-    Expr(Expression),
-    Block(Block),
-}
-
-#[derive(Debug, PartialEq)]
 pub enum BinaryOp {
     Add,
     Mul,
@@ -55,6 +54,14 @@ pub enum BinaryOp {
     BitXor,
     ShiftLeft,
     ShiftRight,
+
+    LogicalAnd,
+    LogicalOr,
+
+    Equal,
+    NotEqual,
+    
+    Assign,
 }
 
 #[derive(Debug, PartialEq)]
@@ -64,4 +71,12 @@ pub enum UnaryOp {
     PreIncrement,
     PreDecrement,
     BitwiseNot,
+
+    LogicalNot,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Type {
+    Int,
+    Void,
 }

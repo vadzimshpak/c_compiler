@@ -2,6 +2,7 @@ use std::fmt;
 
 #[derive(Debug, PartialEq)]
 pub enum Register {
+    Al,
     Eax,
     Ecx,
     Rax,
@@ -12,6 +13,7 @@ pub enum Register {
 pub enum Operand {
     Register(Register),
     Immediate(i32),
+    Label(String),
 }
 
 #[derive(Debug, PartialEq)]
@@ -37,6 +39,19 @@ pub enum Instruction {
     Xor(Register, Operand),
     ShiftRight(Register, Operand),
     ShiftLeft(Register, Operand),
+
+    Test(Register, Operand),
+    Setz(Register),
+    Setnz(Register),
+    Movzx(Register, Operand),
+
+    Cmp(Register, Operand),
+
+    Jnz(Operand),
+    Jz(Operand),
+    Jmp(Operand),
+    
+    Label(Operand)
 }
 
 #[derive(Debug, PartialEq)]
@@ -53,6 +68,7 @@ pub struct AsmProgram {
 impl fmt::Display for Register {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         let name = match self {
+            Register::Al => "al",
             Register::Eax => "eax",
             Register::Ecx => "ecx",
             Register::Rax => "rax",

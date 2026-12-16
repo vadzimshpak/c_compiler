@@ -74,6 +74,33 @@ fn emit_instruction(instruction: &Instruction) -> String {
         Instruction::Not(operand) => {
             format!("not {}", emit_operand(operand))
         }
+        Instruction::Test(register, operand) => {
+            format!("test {}, {}", register, emit_operand(operand))
+        }
+        Instruction::Setz(register) => {
+            format!("setz {}", register)
+        }
+        Instruction::Setnz(register) => {
+            format!("setnz {}", register)
+        }
+        Instruction::Movzx(register, operand) => {
+            format!("movzx {}, {}", register, emit_operand(operand))
+        }
+        Instruction::Cmp(register, operand) => {
+            format!("cmp {}, {}", register, emit_operand(operand))
+        }
+        Instruction::Jnz(operand) => {
+            format!("jnz {}", emit_operand(operand))
+        }
+        Instruction::Jz(operand) => {
+            format!("jz {}", emit_operand(operand))
+        }
+        Instruction::Jmp(operand) => {
+            format!("jmp {}", emit_operand(operand))
+        }
+        Instruction::Label(operand) => {
+            format!("{}:", emit_operand(operand))
+        }
         Instruction::Ret => "ret".to_string(),
     }
 }
@@ -82,5 +109,6 @@ fn emit_operand(operand: &Operand) -> String {
     match operand {
         Operand::Register(register) => format!("{register}"),
         Operand::Immediate(immediate) => format!("{immediate}"),
+        Operand::Label(name) => format!("{name}"),
     }
 }

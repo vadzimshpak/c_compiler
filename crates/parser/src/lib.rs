@@ -2,7 +2,7 @@ use lexer::*;
 use std::{iter::Peekable, slice::Iter};
 
 use ast::c_ast::Statement::Expr;
-use ast::c_ast::UnaryOp::{BitwiseNot, Negate, Plus, PreDecrement, PreIncrement};
+use ast::c_ast::UnaryOp::{BitwiseNot, LogicalNot, Negate, Plus, PreDecrement, PreIncrement};
 use ast::c_ast::*;
 
 type Tokens<'a> = Peekable<Iter<'a, Token>>;
@@ -86,6 +86,30 @@ fn parse_statement(tokens: &mut Tokens<'_>) -> Result<Statement, ParseError> {
         Some(token) if token.token_kind == TokenKind::LBrace => {
             Ok(Statement::Block(parse_block(tokens)?))
         }
+        Some(token) if token.token_kind == TokenKind::If => {
+            tokens.next();
+            except(tokens, TokenKind::LParen)?;
+
+            let condition = parse_expr(tokens, 0)?;
+
+            except(tokens, TokenKind::RParen)?;
+
+            let then_branch = parse_statement(tokens)?;
+
+            let else_branch = match tokens.peek() {
+                Some(branch_token) if branch_token.token_kind == TokenKind::Else => {
+                    tokens.next();
+                    Some(Box::new(parse_statement(tokens)?))
+                }
+                _ => None
+            };
+
+            Ok(Statement::If {
+                condition,
+                then: Box::new(then_branch),
+                else_branch
+            })
+        }
         Some(token) if token.token_kind == TokenKind::Return => {
             tokens.next();
 
@@ -111,10 +135,14 @@ fn parse_statement(tokens: &mut Tokens<'_>) -> Result<Statement, ParseError> {
 
 fn binary_precedence(kind: &BinaryOp) -> u8 {
     match kind {
+        BinaryOp::Assign => 1,
+        BinaryOp::LogicalOr => 5,
+        BinaryOp::LogicalAnd => 6,
         BinaryOp::BitOr => 30,
         BinaryOp::BitXor => 31,
         BinaryOp::BitAnd => 32,
-        BinaryOp::ShiftLeft | BinaryOp::ShiftRight => 33,
+        BinaryOp::Equal | BinaryOp::NotEqual => 33,
+        BinaryOp::ShiftLeft | BinaryOp::ShiftRight => 34,
         BinaryOp::Add | BinaryOp::Sub => 45,
         BinaryOp::Mul | BinaryOp::Div | BinaryOp::Rem => 50,
     }
@@ -140,14 +168,24 @@ fn parse_expr(tokens: &mut Tokens<'_>, min_prec: u8) -> Result<Expression, Parse
             Some(token) if token.token_kind == TokenKind::Ampersand => BinaryOp::BitAnd,
             Some(token) if token.token_kind == TokenKind::ShiftLeft => BinaryOp::ShiftLeft,
             Some(token) if token.token_kind == TokenKind::ShiftRight => BinaryOp::ShiftRight,
+            Some(token) if token.token_kind == TokenKind::AmpersandAmpersand => BinaryOp::LogicalAnd,
+            Some(token) if token.token_kind == TokenKind::PipePipe => BinaryOp::LogicalOr,
+            Some(token) if token.token_kind == TokenKind::EqualEqual => BinaryOp::Equal,
+            Some(token) if token.token_kind == TokenKind::NotEqual => BinaryOp::NotEqual,
+            Some(token) if token.token_kind == TokenKind::Assign => BinaryOp::Assign,
 
             _ => break,
         };
 
-        let precedence = binary_precedence(&op);
+        let mut precedence = binary_precedence(&op);
 
         if min_prec <= precedence {
             tokens.next();
+
+            if op == BinaryOp::Assign {
+                precedence -= 1;
+            }
+
             left = Expression::Binary {
                 left: Box::new(left),
                 op,
@@ -202,6 +240,13 @@ fn parse_unary(tokens: &mut Tokens<'_>) -> Result<Expression, ParseError> {
             tokens.next();
             Ok(Expression::Unary {
                 op: BitwiseNot,
+                operand: Box::new(parse_unary(tokens)?),
+            })
+        }
+        Some(token) if token.token_kind == TokenKind::Bang => {
+            tokens.next();
+            Ok(Expression::Unary {
+                op: LogicalNot,
                 operand: Box::new(parse_unary(tokens)?),
             })
         }
