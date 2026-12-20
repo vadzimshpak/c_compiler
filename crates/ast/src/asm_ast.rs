@@ -7,18 +7,22 @@ pub enum Register {
     Ecx,
     Rax,
     Edx,
+
+    Rbp,
+    Rsp
 }
 
 #[derive(Debug, PartialEq)]
 pub enum Operand {
     Register(Register),
+    RegisterOffset(Register, i32),
     Immediate(i32),
     Label(String),
 }
 
 #[derive(Debug, PartialEq)]
 pub enum Instruction {
-    Mov(Register, Operand),
+    Mov(Operand, Operand),
     Ret,
     
     Push(Operand),
@@ -73,6 +77,9 @@ impl fmt::Display for Register {
             Register::Ecx => "ecx",
             Register::Rax => "rax",
             Register::Edx => "edx",
+
+            Register::Rbp => "rbp",
+            Register::Rsp => "rsp",
         };
 
         write!(f, "{name}")

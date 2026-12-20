@@ -25,6 +25,10 @@ pub enum Statement {
         then: Box<Statement>,
         else_branch: Option<Box<Statement>>,
     },
+    Declaration {
+        name: String,
+        initializer: Expression
+    }
 }
 
 #[derive(Debug, PartialEq)]
@@ -39,6 +43,7 @@ pub enum Expression {
         op: UnaryOp,
         operand: Box<Expression>,
     },
+    Variable(String),
 }
 
 #[derive(Debug, PartialEq)]

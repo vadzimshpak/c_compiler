@@ -33,17 +33,17 @@ fn test_translate_nested_expression() {
         asm.functions[0].instructions,
         vec![
             // Левая часть внешнего вычитания: 10.
-            Instruction::Mov(Eax, Immediate(10)),
+            Instruction::Mov(Register(Eax), Immediate(10)),
             Instruction::Push(Register(Rax)),
             // Правая часть: 2 * 3.
-            Instruction::Mov(Eax, Immediate(2)),
+            Instruction::Mov(Register(Eax), Immediate(2)),
             Instruction::Push(Register(Rax)),
-            Instruction::Mov(Eax, Immediate(3)),
-            Instruction::Mov(Ecx, Register(Eax)),
+            Instruction::Mov(Register(Eax), Immediate(3)),
+            Instruction::Mov(Register(Ecx), Register(Eax)),
             Instruction::Pop(Register(Rax)),
             Instruction::IMul(Eax, Register(Ecx)),
             // 10 - результат умножения.
-            Instruction::Mov(Ecx, Register(Eax)),
+            Instruction::Mov(Register(Ecx), Register(Eax)),
             Instruction::Pop(Register(Rax)),
             Instruction::Sub(Eax, Register(Ecx)),
             Instruction::Ret,
@@ -84,11 +84,11 @@ fn test_translate_signed_division() {
     assert_eq!(
         translate_return(Some(expression)),
         [
-            Instruction::Mov(Eax, Immediate(7)),
+            Instruction::Mov(Register(Eax), Immediate(7)),
             Instruction::Neg(Register(Eax)),
             Instruction::Push(Register(Rax)),
-            Instruction::Mov(Eax, Immediate(3)),
-            Instruction::Mov(Ecx, Register(Eax)),
+            Instruction::Mov(Register(Eax), Immediate(3)),
+            Instruction::Mov(Register(Ecx), Register(Eax)),
             Instruction::Pop(Register(Rax)),
             Instruction::Cdq,
             Instruction::IDiv(Register(Ecx)),
@@ -112,17 +112,17 @@ fn test_translate_remainder_as_right_operand() {
     assert_eq!(
         translate_return(Some(expression)),
         [
-            Instruction::Mov(Eax, Immediate(10)),
+            Instruction::Mov(Register(Eax), Immediate(10)),
             Instruction::Push(Register(Rax)),
-            Instruction::Mov(Eax, Immediate(7)),
+            Instruction::Mov(Register(Eax), Immediate(7)),
             Instruction::Push(Register(Rax)),
-            Instruction::Mov(Eax, Immediate(3)),
-            Instruction::Mov(Ecx, Register(Eax)),
+            Instruction::Mov(Register(Eax), Immediate(3)),
+            Instruction::Mov(Register(Ecx), Register(Eax)),
             Instruction::Pop(Register(Rax)),
             Instruction::Cdq,
             Instruction::IDiv(Register(Ecx)),
-            Instruction::Mov(Eax, Register(Edx)),
-            Instruction::Mov(Ecx, Register(Eax)),
+            Instruction::Mov(Register(Eax), Register(Edx)),
+            Instruction::Mov(Register(Ecx), Register(Eax)),
             Instruction::Pop(Register(Rax)),
             Instruction::Add(Eax, Register(Ecx)),
             Instruction::Ret,
@@ -143,7 +143,7 @@ fn test_translate_bitwise_not_of_unary_plus() {
     assert_eq!(
         translate_return(Some(expression)),
         [
-            Instruction::Mov(Eax, Immediate(5)),
+            Instruction::Mov(Register(Eax), Immediate(5)),
             Instruction::Not(Register(Eax)),
             Instruction::Ret,
         ],

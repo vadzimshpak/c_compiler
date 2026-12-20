@@ -1,5 +1,6 @@
 ﻿use std::fs;
-use ast::asm_ast::{AsmFunction, AsmProgram, Instruction, Operand, Register};
+use ast::asm_ast::{AsmFunction, AsmProgram, Instruction, Operand};
+use ast::asm_ast::Register::Eax;
 use codegen::emitter::emit_program;
 
 #[test]
@@ -8,7 +9,7 @@ fn test_emit_minimal_program() {
         functions: vec![AsmFunction {
             name: "main".to_string(),
             instructions: vec![
-                Instruction::Mov(Register::Eax, Operand::Immediate(42)),
+                Instruction::Mov(Operand::Register(Eax), Operand::Immediate(42)),
                 Instruction::Ret,
             ],
         }],

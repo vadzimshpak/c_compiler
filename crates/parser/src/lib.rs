@@ -110,6 +110,31 @@ fn parse_statement(tokens: &mut Tokens<'_>) -> Result<Statement, ParseError> {
                 else_branch
             })
         }
+        Some(token) if token.token_kind == TokenKind::Int => {
+            let int_span = token.span;
+            except(tokens, TokenKind::Int)?;
+
+            let token = tokens.next().ok_or_else(|| ParseError {
+                message: "Ожидалось имя переменной".to_string(),
+                span: int_span,
+            })?;
+
+            let TokenKind::Ident(name) = &token.token_kind else {
+                return Err(ParseError {
+                    message: format!("Ожидалось имя переменной, получен: {:?}", token.token_kind),
+                    span: token.span
+                })
+            };
+
+            except(tokens, TokenKind::Assign)?;
+            let initializer = parse_expr(tokens, 0)?;
+            except(tokens, TokenKind::Semicolon)?;
+
+            Ok(Statement::Declaration {
+                name: name.clone(),
+                initializer,
+            })
+        }
         Some(token) if token.token_kind == TokenKind::Return => {
             tokens.next();
 
@@ -263,7 +288,7 @@ fn parse_primary(tokens: &mut Tokens<'_>) -> Result<Expression, ParseError> {
                 except(tokens, TokenKind::RParen)?;
                 Ok(expr)
             }
-
+            TokenKind::Ident(name) => Ok(Expression::Variable(name.clone())),
             other => Err(ParseError {
                 message: format!("Непредвиденный символ: {:?}", other),
                 span: token.span,

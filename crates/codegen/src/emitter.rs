@@ -31,8 +31,8 @@ fn emit_function(asm_function: &AsmFunction) -> String {
 
 fn emit_instruction(instruction: &Instruction) -> String {
     match instruction {
-        Instruction::Mov(register, operand) => {
-            format!("mov {}, {}", register, emit_operand(operand))
+        Instruction::Mov(l_operand, r_operand) => {
+            format!("mov {}, {}", emit_operand(l_operand), emit_operand(r_operand))
         }
         Instruction::Add(register, operand) => {
             format!("add {}, {}", register, emit_operand(operand))
@@ -110,5 +110,13 @@ fn emit_operand(operand: &Operand) -> String {
         Operand::Register(register) => format!("{register}"),
         Operand::Immediate(immediate) => format!("{immediate}"),
         Operand::Label(name) => format!("{name}"),
+        Operand::RegisterOffset(register, offset) => {
+            if *offset > 0 {
+                format!("[{register} + {offset}]")
+            }
+            else {
+                format!("[{register} - {}]", offset.abs())
+            }
+        }
     }
 }
