@@ -16,7 +16,7 @@ pub struct CodegenError {
 
 #[derive(Default)]
 struct FunctionContext {
-    locals: HashMap<String, i32>,
+    locals: Vec<HashMap<String, i32>>,
     stack_bytes: i32,
     return_label: String
 
@@ -74,9 +74,13 @@ fn translate_function(function: &Function) -> Result<AsmFunction, CodegenError> 
 fn translate_block(block: &Block, context: &mut FunctionContext) -> Result<Vec<Instruction>, CodegenError> {
     let mut instructions = Vec::new();
 
+    context.locals.push(HashMap::new());
+
     for statement in &block.statements {
         instructions.extend(translate_statement(statement, context)?);
     }
+
+    context.locals.pop();
 
     Ok(instructions)
 }
@@ -118,11 +122,25 @@ fn translate_statement(statement: &Statement, context: &mut FunctionContext) -> 
             instructions.push(Instruction::Label(Label(end_label.clone())));
         }
         Statement::Declaration { name, initializer } => {
-            context.stack_bytes += 4;
-            context.locals.insert(name.clone(), context.stack_bytes);
 
-            instructions.extend(translate_expression(initializer, context)?);
-            instructions.push(Instruction::Mov(RegisterOffset(Rbp, -context.stack_bytes), Register(Eax))) // mov [rbp - stack_pos], eax
+            let locals = context.locals.last_mut().ok_or_else(|| CodegenError {
+                message: "Стек локальных переменных пуст...".to_string()
+            })?;
+
+            if locals.contains_key(name) {
+                return Err(CodegenError {
+                    message: format!("Переменная {name} уже объявлена...")
+                })
+            }
+
+            context.stack_bytes += 4;
+
+            locals.insert(name.clone(), context.stack_bytes);
+
+            if let Some(expression) = initializer {
+                instructions.extend(translate_expression(expression, context)?);
+                instructions.push(Instruction::Mov(RegisterOffset(Rbp, -context.stack_bytes), Register(Eax))) // mov [rbp - stack_pos], eax
+            }
         }
     }
 
@@ -243,16 +261,46 @@ fn translate_expression(expression: &Expression, context: &mut FunctionContext) 
 
                 }
                 BinaryOp::Assign => {
-                    todo!("Присваивание переменных, нужна работа переменных...")
+                    let Expression::Variable(name) = left.as_ref() else {
+                        return Err(CodegenError {
+                            message: "Левая часть присвоения должна быть переменной".to_string()
+                        });
+                    };
+
+                    let offset = context
+                        .locals
+                        .iter()
+                        .rev()
+                        .find_map(|scope| scope.get(name))
+                        .copied()
+                        .ok_or_else(|| CodegenError {
+                            message: format!("Переменная {name} не объявлена!")
+                        })?;
+
+                    instructions.extend(translate_expression(right, context)?);
+
+                    instructions.push(Instruction::Mov(
+                        RegisterOffset(Rbp, -offset),
+                        Register(Eax)
+                    ))
                 }
             }
         }
         Expression::Variable(name) => {
-            let offset = context.locals.get(name).ok_or_else(|| CodegenError {
-                    message: format!("Попытка получить несуществующую переменную: {name}")
-            })?.clone();
+            let offset = context
+                .locals
+                .iter()
+                .rev()
+                .find_map(|scope| scope.get(name));
 
-            instructions.push(Instruction::Mov(Register(Eax), RegisterOffset(Rbp, -offset)))
+            if let Some(offset) = offset {
+                instructions.push(Instruction::Mov(Register(Eax), RegisterOffset(Rbp, -offset)))
+            } else {
+                return Err(CodegenError {
+                    message: format!("Попытка получить несуществующую переменную: {name}")
+                })
+            }
+
         }
         Expression::Unary { op, operand } => {
             instructions.extend(translate_unary(op, operand, context)?);

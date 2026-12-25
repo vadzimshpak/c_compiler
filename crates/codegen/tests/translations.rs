@@ -181,7 +181,7 @@ fn early_return_uses_the_frame_epilogue_even_before_a_declaration() {
                     },
                     Statement::Declaration {
                         name: "x".to_string(),
-                        initializer: Expression::Number(10),
+                        initializer: Some(Expression::Number(10)),
                     },
                     Statement::Return(Some(Expression::Variable("x".to_string()))),
                 ],

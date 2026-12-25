@@ -126,8 +126,16 @@ fn parse_statement(tokens: &mut Tokens<'_>) -> Result<Statement, ParseError> {
                 })
             };
 
-            except(tokens, TokenKind::Assign)?;
-            let initializer = parse_expr(tokens, 0)?;
+            let initializer = if tokens.peek().is_some_and(|t| {
+                t.token_kind == TokenKind::Assign
+            }) {
+                tokens.next();
+                Some(parse_expr(tokens, 0)?)
+            } else {
+                None
+            };
+
+
             except(tokens, TokenKind::Semicolon)?;
 
             Ok(Statement::Declaration {

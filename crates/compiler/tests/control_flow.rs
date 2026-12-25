@@ -204,6 +204,90 @@ fn if_else_jumps_to_local_labels_and_skips_the_other_branch() {
 }
 
 #[test]
+fn uninitialized_local_reserves_space_without_an_initial_store() {
+    let assembly = emit(
+        "int main(void) { int x; int y = 42; x = y; return x; }",
+        "uninitialized-local",
+    );
+    let lines = instructions(&assembly);
+    assert!(
+        lines.starts_with(&[
+            "push rbp",
+            "mov rbp, rsp",
+            "sub rsp, 8",
+            "mov eax, 42",
+            "mov [rbp - 8], eax",
+            "mov eax, [rbp - 8]",
+            "mov [rbp - 4], eax",
+            "mov eax, [rbp - 4]",
+        ]),
+        "{assembly}"
+    );
+}
+
+#[test]
+fn declaration_requires_an_expression_after_equals() {
+    let tokens = lex("int main(void) { int x = ; }").expect("lexing failed");
+    assert!(parse_program(&tokens).is_err());
+}
+
+#[test]
+fn uninitialized_local_cannot_be_redeclared_in_the_same_block() {
+    let program = parse("int main(void) { int x; int x = 1; return x; }");
+    assert!(lower(&program).is_err());
+}
+
+#[test]
+fn chained_assignment_stores_the_same_value_from_right_to_left() {
+    let assembly = emit(
+        "int main(void) { int a = 0; int b = 0; return a = b = 42; }",
+        "chained-assignment",
+    );
+    let lines = instructions(&assembly);
+    let expected = ["mov eax, 42", "mov [rbp - 8], eax", "mov [rbp - 4], eax"];
+    assert!(
+        lines.windows(expected.len()).any(|w| w == expected),
+        "{assembly}"
+    );
+}
+
+#[test]
+fn assignment_uses_the_nearest_visible_local() {
+    let assembly = emit(
+        "int main(void) {
+            int x = 1;
+            { int x = 2; x = 3; }
+            { x = 4; }
+            return x;
+        }",
+        "assignment-scope",
+    );
+    let lines = instructions(&assembly);
+    let expected = [
+        "mov eax, 3",
+        "mov [rbp - 8], eax",
+        "mov eax, 4",
+        "mov [rbp - 4], eax",
+        "mov eax, [rbp - 4]",
+    ];
+    assert!(
+        lines.windows(expected.len()).any(|w| w == expected),
+        "{assembly}"
+    );
+}
+
+#[test]
+fn assignment_rejects_invalid_targets() {
+    for source in [
+        "int main(void) { 1 = 2; }",
+        "int main(void) { x = 1; }",
+        "int main(void) { { int x = 0; } x = 1; }",
+    ] {
+        assert!(lower(&parse(source)).is_err(), "{source}");
+    }
+}
+
+#[test]
 fn if_without_else_continues_after_the_body() {
     let assembly = emit(
         "int main(void) { if (0) 11; return 33; }",

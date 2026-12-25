@@ -27,7 +27,7 @@ pub enum Statement {
     },
     Declaration {
         name: String,
-        initializer: Expression
+        initializer: Option<Expression>
     }
 }
 
