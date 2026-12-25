@@ -25,6 +25,16 @@ fn instructions(assembly: &str) -> Vec<&str> {
         .collect()
 }
 
+fn body_before_return<'a>(lines: &'a [&str]) -> &'a [&'a str] {
+    let [body @ .., jump, label, "ret"] = lines else {
+        panic!("expected a jump to the return epilogue: {lines:?}");
+    };
+    let target = jump.strip_prefix("jmp ").expect("missing return jump");
+    assert!(target.starts_with('.'));
+    assert_eq!(label.strip_suffix(':'), Some(target));
+    body
+}
+
 fn binary(left: Expression, op: BinaryOp, right: Expression) -> Expression {
     Expression::Binary {
         left: Box::new(left),
@@ -110,22 +120,22 @@ fn logical_not_and_comparisons_emit_boolean_results() {
         (
             "logical-not",
             "int main(void) { return !42; }",
-            ["test eax, eax", "setz al", "movzx eax, al", "ret"],
+            ["test eax, eax", "setz al", "movzx eax, al"],
         ),
         (
             "equal",
             "int main(void) { return 7 == 7; }",
-            ["cmp eax, ecx", "setz al", "movzx eax, al", "ret"],
+            ["cmp eax, ecx", "setz al", "movzx eax, al"],
         ),
         (
             "not-equal",
             "int main(void) { return 7 != 2; }",
-            ["cmp eax, ecx", "setnz al", "movzx eax, al", "ret"],
+            ["cmp eax, ecx", "setnz al", "movzx eax, al"],
         ),
     ] {
         let assembly = emit(source, case);
         assert!(
-            instructions(&assembly).ends_with(&expected),
+            body_before_return(&instructions(&assembly)).ends_with(&expected),
             "{case}: {assembly}"
         );
     }
@@ -146,8 +156,7 @@ fn logical_operators_can_jump_over_the_right_operand() {
             label,
             set,
             widen,
-            ret,
-        ] = lines.as_slice()
+        ] = body_before_return(&lines)
         else {
             panic!("unexpected instruction sequence for {operator}: {assembly}");
         };
@@ -156,7 +165,7 @@ fn logical_operators_can_jump_over_the_right_operand() {
         assert!(target.starts_with('.'));
         assert_eq!((*right, *test_right), ("mov eax, 7", "test eax, eax"));
         assert_eq!(label.strip_suffix(':'), Some(target));
-        assert_eq!((*set, *widen, *ret), ("setnz al", "movzx eax, al", "ret"));
+        assert_eq!((*set, *widen), ("setnz al", "movzx eax, al"));
     }
 }
 
@@ -177,8 +186,7 @@ fn if_else_jumps_to_local_labels_and_skips_the_other_branch() {
         otherwise,
         end_label,
         next,
-        ret,
-    ] = lines.as_slice()
+    ] = body_before_return(&lines)
     else {
         panic!("unexpected if/else instruction sequence: {assembly}");
     };
@@ -190,8 +198,8 @@ fn if_else_jumps_to_local_labels_and_skips_the_other_branch() {
     assert_eq!(else_label.strip_suffix(':'), Some(else_target));
     assert_eq!(end_label.strip_suffix(':'), Some(end_target));
     assert_eq!(
-        (*then, *otherwise, *next, *ret),
-        ("mov eax, 11", "mov eax, 22", "mov eax, 33", "ret")
+        (*then, *otherwise, *next),
+        ("mov eax, 11", "mov eax, 22", "mov eax, 33")
     );
 }
 
@@ -202,6 +210,7 @@ fn if_without_else_continues_after_the_body() {
         "if-without-else",
     );
     let lines = instructions(&assembly);
+    let lines = body_before_return(&lines);
     assert_eq!(&lines[..2], ["mov eax, 0", "test eax, eax"]);
     let target = lines[2].strip_prefix("jz ").expect("missing false jump");
     let label = format!("{target}:");
@@ -211,9 +220,9 @@ fn if_without_else_continues_after_the_body() {
         .expect("missing target label");
     assert_eq!(lines[3], "mov eax, 11");
     assert!(target_index > 3);
-    assert!(lines[target_index + 1..].ends_with(&["mov eax, 33", "ret"]));
+    assert_eq!(lines.last(), Some(&"mov eax, 33"));
     assert!(
-        lines[target_index + 1..lines.len() - 2]
+        lines[target_index + 1..lines.len() - 1]
             .iter()
             .all(|line| line.ends_with(':'))
     );
